@@ -160,8 +160,25 @@ export function InventoryDashboard() {
         sortDir: query.sortDir
       });
 
-      const response = await fetch(`/api/inventory?${params.toString()}`, { cache: 'no-store' });
-      if (!response.ok) throw new Error('Export failed');
+      let response: Response;
+      try {
+        response = await fetch(`/api/inventory?${params.toString()}`, { cache: 'no-store' });
+      } catch (networkErr) {
+        console.error('Network error while fetching CSV:', networkErr);
+        setError('Network error: could not reach the server. Please check your connection.');
+        return;
+      }
+
+      if (!response.ok) {
+        let text = '';
+        try {
+          text = await response.text();
+        } catch {}
+        const msg = `Export failed: ${response.status} ${response.statusText}${text ? ` - ${text}` : ''}`;
+        console.error(msg);
+        setError(msg);
+        return;
+      }
 
       const data = (await response.json()) as InventoryResponse;
       const csvRows = [
@@ -180,6 +197,9 @@ export function InventoryDashboard() {
       anchor.download = 'aura-engine-inventory.csv';
       anchor.click();
       URL.revokeObjectURL(url);
+    } catch (err: any) {
+      console.error('Unexpected error during CSV export:', err);
+      setError(err?.message ?? 'An unexpected error occurred during export.');
     } finally {
       setExporting(false);
     }
